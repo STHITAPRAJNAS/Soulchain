@@ -26,7 +26,9 @@ from agentid.core.eval_import import EvalDimensionMapping, EvalRecord
 from agentid.core.fingerprint import BehavioralFingerprint
 from agentid.core.fingerprint_builder import FingerprintBuilder
 from agentid.core.fingerprinter import AgentFingerprinter
+from agentid.core.judge import AnthropicJudge, CallableJudge, Judge, OpenAIJudge
 from agentid.core.probe import AgentCallable, Probe, ProbeResult
+from agentid.core.signing import Ed25519Signer, HMACSigner, Signer
 
 # Exceptions
 from agentid.exceptions import (
@@ -44,6 +46,7 @@ from agentid.genealogy.event import GenealogyEvent, GenealogyEventType
 from agentid.genealogy.graph import AgentGenealogy
 from agentid.genealogy.storage.base import StorageBackend
 from agentid.genealogy.storage.memory import InMemoryStorageBackend
+from agentid.genealogy.storage.postgres import PostgresStorageBackend
 from agentid.genealogy.storage.sqlite import SQLiteStorageBackend
 
 __version__ = "0.1.0"
@@ -54,8 +57,11 @@ __all__ = [
     "AgentGenealogy",
     "AgentIDError",
     "AgentIDQuery",
+    "AnthropicJudge",
     "BehavioralFingerprint",
+    "CallableJudge",
     "ComplianceReport",
+    "Ed25519Signer",
     "EvalDimensionMapping",
     "EvalImportError",
     "EvalRecord",
@@ -64,13 +70,18 @@ __all__ = [
     "FingerprintVerificationError",
     "GenealogyEvent",
     "GenealogyEventType",
+    "HMACSigner",
     "InMemoryStorageBackend",
+    "Judge",
     "KYAResult",
+    "OpenAIJudge",
+    "PostgresStorageBackend",
     "Probe",
     "ProbeExecutionError",
     "ProbeResult",
     "SAFiAdapterError",
     "SQLiteStorageBackend",
+    "Signer",
     "StorageBackend",
     "StorageError",
     "__version__",

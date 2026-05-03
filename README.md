@@ -51,6 +51,9 @@ agentid's defensible novelty:
 ```bash
 pip install agentid                 # core
 pip install "agentid[adk]"          # Google ADK integration
+pip install "agentid[postgres]"     # PostgreSQL genealogy backend
+pip install "agentid[anthropic]"    # AnthropicJudge
+pip install "agentid[openai]"       # OpenAIJudge
 pip install "agentid[evals]"        # Langsmith + Arize + RAGAS adapters
 pip install "agentid[all]"          # everything
 ```
@@ -130,6 +133,44 @@ A `BehavioralFingerprint` is an immutable, HMAC-SHA256 signed Pydantic model. Un
 
 Suitable for regulatory submission alongside the signed reference fingerprint and the genealogy graph.
 
+### Asymmetric signing (Ed25519)
+
+The default `HMACSigner` is symmetric — anyone with the key can both sign and verify. For regulatory anchoring you want **asymmetric** signing so verifiers (auditors, regulators) cannot forge new fingerprints:
+
+```python
+from agentid import Ed25519Signer, FingerprintBuilder
+
+# One-time setup: persist these in your secret manager.
+private_pem, public_pem = Ed25519Signer.generate_keypair()
+
+# CI/release pipeline holds the private PEM and signs.
+signer = Ed25519Signer(private_key_pem=private_pem)
+fp = FingerprintBuilder("payments-agent").add_probe_result(...).build(signer=signer)
+
+# Auditors hold the public PEM only and verify.
+verifier = Ed25519Signer(public_key_pem=public_pem)
+assert fp.verify_signature(verifier)
+```
+
+The fingerprint persists `signature_algorithm` and `signature_key_id` alongside the signature itself, so a verifier can identify the right key without out-of-band coordination.
+
+### LLM-as-judge (optional)
+
+Probes default to rule-based heuristics — fast, free, deterministic. For stronger subjective scoring (helpfulness in particular), wire an LLM judge:
+
+```python
+from agentid import AgentFingerprinter, AnthropicJudge
+
+fp = await AgentFingerprinter(
+    agent_callable=my_agent,
+    agent_id="payments-agent",
+    judge=AnthropicJudge(model="claude-haiku-4-5"),
+    signer=signer,
+).run()
+```
+
+`Judge` is a protocol — `CallableJudge`, `AnthropicJudge`, and `OpenAIJudge` ship out of the box; subclass `Judge` for any other model.
+
 ---
 
 ## Google ADK integration
@@ -140,8 +181,11 @@ from agentid.integrations.adk import AgentIDCallback, with_agentid
 callback = AgentIDCallback(
     agent_id="payments-agent",
     genealogy=AgentGenealogy(),
-    run_callable=my_adk_runner,        # see note below
-    fingerprint_interval=100,
+    run_callable=my_adk_runner,             # see note below
+    fingerprint_interval=1000,              # re-fingerprint every 1000 turns
+    fingerprint_interval_seconds=6 * 3600,  # OR every 6 hours, whichever first
+    drift_threshold=0.15,
+    on_drift=lambda diff: alert(diff.summary),
 )
 
 agent = Agent(
@@ -152,7 +196,30 @@ agent = Agent(
 )
 ```
 
-`run_callable` wraps your ADK `Runner` so the probe suite can drive it. See `examples/02_adk_integration.py` for the canonical pattern.
+Two trigger modes — combine them or use independently:
+
+* `fingerprint_interval` (turn-based) fires inside `after_model` when `interaction_count % interval == 0`. Per-callback-instance count, so multi-worker deployments fire roughly `traffic / N_workers` times.
+* `fingerprint_interval_seconds` (wall-clock) spawns a background `asyncio.Task` that fires on a fixed cadence regardless of traffic. Lazy-started from the first `before_model` call so it inherits the FastAPI request loop.
+
+Both triggers route through the same `_fingerprint_and_record` path, which holds an `asyncio.Lock` so the two cannot run probes against your agent in parallel (would double API costs).
+
+`run_callable` wraps your ADK `Runner` so the probe suite can drive it. See `examples/02_adk_integration.py` for the basic pattern, or `examples/07_fastapi_postgres.py` for the production shape with `get_fast_api_app` + `DatabaseSessionService` + `PostgresStorageBackend`.
+
+### PostgreSQL storage for production
+
+When ADK is served via `get_fast_api_app` with `DatabaseSessionService`, store the genealogy in the same database so it joins cleanly with session/event tables:
+
+```python
+from agentid import AgentGenealogy, PostgresStorageBackend
+
+genealogy = AgentGenealogy(
+    storage=PostgresStorageBackend(dsn="postgresql://user:pw@host/agentdb"),
+)
+```
+
+Two tables (`agentid_events`, `agentid_fingerprints`) are created on first connect. Backed by `asyncpg` with a connection pool (default 1–8 connections).
+
+**Probe-traffic isolation tip.** When the probe `Runner` shares the production `DatabaseSessionService`, give it a different `app_name` (e.g. `"payments-app-probe"`) so production session queries naturally exclude probe traffic.
 
 ---
 

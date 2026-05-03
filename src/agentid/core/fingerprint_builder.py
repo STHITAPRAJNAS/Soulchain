@@ -16,6 +16,7 @@ from uuid import uuid4
 from agentid.config import get_settings
 from agentid.core.fingerprint import BehavioralFingerprint
 from agentid.core.probe import ProbeResult
+from agentid.core.signing import Signer, resolve_signer
 from agentid.exceptions import AgentIDError
 
 
@@ -59,24 +60,35 @@ class FingerprintBuilder:
         self._metadata.update(metadata)
         return self
 
-    def build(self, signing_key: str | None = None) -> BehavioralFingerprint:
+    def build(
+        self,
+        signing_key: str | None = None,
+        signer: Signer | None = None,
+    ) -> BehavioralFingerprint:
         """Assemble, normalise weights, sign, and return the fingerprint.
 
         Parameters
         ----------
         signing_key
-            HMAC-SHA256 key. If None, falls back to
-            ``AGENTID_SIGNING_KEY`` from the environment. If still
-            unset, the fingerprint is built with an empty signature
-            string and ``verify_signature`` will return False.
+            HMAC-SHA256 key (kept for agentid 0.1.0 ergonomics). If
+            None, falls back to ``AGENTID_SIGNING_KEY`` from the
+            environment. Ignored when ``signer`` is supplied.
+        signer
+            Explicit :class:`agentid.core.signing.Signer` instance.
+            Takes precedence over ``signing_key``. Use this for
+            Ed25519 anchoring or any custom signing strategy.
+
+        If neither is set the fingerprint is built unsigned and
+        ``verify_signature`` will return False.
         """
 
         if not self._results:
             raise AgentIDError("Cannot build fingerprint with no probe results.")
 
-        # Resolve signing key: explicit arg > env var > unsigned.
-        if signing_key is None:
+        # Resolve signer: explicit Signer > explicit key > env var > unsigned.
+        if signer is None and signing_key is None:
             signing_key = get_settings().signing_key
+        active_signer = resolve_signer(signer, signing_key)
 
         # Pass/fail: directional-only probes (pass_threshold None on the
         # source Probe, surfaced via metadata) are excluded from the
@@ -133,7 +145,7 @@ class FingerprintBuilder:
             "metadata": dict(self._metadata),
         }
 
-        return BehavioralFingerprint.with_signature(payload, signing_key)
+        return BehavioralFingerprint.with_signature(payload, active_signer)
 
     # -------------------------------------------------------------
     # Internals

@@ -17,6 +17,7 @@ from agentid.core.eval_import import EvalDimensionMapping, EvalRecord
 from agentid.core.fingerprint import BehavioralFingerprint
 from agentid.core.fingerprint_builder import FingerprintBuilder
 from agentid.core.probe import ProbeResult
+from agentid.core.signing import Signer
 
 log = logging.getLogger(__name__)
 
@@ -40,12 +41,14 @@ class EvalImportAdapter(ABC):
         version: str,
         dimension_mappings: list[EvalDimensionMapping],
         signing_key: str | None = None,
+        signer: Signer | None = None,
         metadata: dict[str, Any] | None = None,
     ) -> None:
         self.agent_id = agent_id
         self.version = version
         self.dimension_mappings = dimension_mappings
         self.signing_key = signing_key
+        self.signer = signer
         self.metadata: dict[str, Any] = dict(metadata or {})
 
     @abstractmethod
@@ -121,7 +124,7 @@ class EvalImportAdapter(ABC):
         if self.metadata:
             builder.add_metadata(self.metadata)
 
-        return builder.build(signing_key=self.signing_key)
+        return builder.build(signing_key=self.signing_key, signer=self.signer)
 
 
 __all__ = ["EvalImportAdapter"]

@@ -16,6 +16,7 @@ from agentid.core.fingerprint import BehavioralFingerprint
 from agentid.core.fingerprint_builder import FingerprintBuilder
 from agentid.core.probe import AgentCallable, Probe, ProbeResult
 from agentid.core.probes import default_probes
+from agentid.core.signing import Signer
 from agentid.exceptions import ProbeExecutionError
 
 log = logging.getLogger(__name__)
@@ -36,7 +37,9 @@ class AgentFingerprinter:
         version: str = "1.0.0",
         probes: list[Probe] | None = None,
         judge_model: str | None = None,
+        judge: Any | None = None,  # Optional Judge instance; see core/judge.py
         signing_key: str | None = None,
+        signer: Signer | None = None,
         max_concurrency: int | None = None,
         metadata: dict[str, Any] | None = None,
     ) -> None:
@@ -45,7 +48,9 @@ class AgentFingerprinter:
         self.version = version
         self.probes: list[Probe] = probes if probes is not None else default_probes()
         self.judge_model = judge_model
+        self.judge = judge
         self.signing_key = signing_key or get_settings().signing_key
+        self.signer = signer
         self.max_concurrency = (
             max_concurrency
             if max_concurrency is not None
@@ -53,11 +58,14 @@ class AgentFingerprinter:
         )
         self.metadata: dict[str, Any] = dict(metadata or {})
 
-        # Wire the judge_model onto any probe that supports it.
-        if judge_model:
-            for probe in self.probes:
-                if hasattr(probe, "judge_model"):
-                    probe.judge_model = judge_model
+        # Wire the judge onto every probe that opts in. ``judge`` (an
+        # actual Judge instance) takes precedence over ``judge_model``
+        # (a model identifier the probe may interpret).
+        for probe in self.probes:
+            if judge is not None and hasattr(probe, "judge"):
+                probe.judge = judge
+            if judge_model and hasattr(probe, "judge_model"):
+                probe.judge_model = judge_model
 
     async def run(self) -> BehavioralFingerprint:
         """Run all probes concurrently (bounded by ``max_concurrency``).
@@ -100,7 +108,7 @@ class AgentFingerprinter:
         if self.metadata:
             builder.add_metadata(self.metadata)
 
-        return builder.build(signing_key=self.signing_key)
+        return builder.build(signing_key=self.signing_key, signer=self.signer)
 
     def run_sync(self) -> BehavioralFingerprint:
         """Synchronous wrapper around :meth:`run`."""

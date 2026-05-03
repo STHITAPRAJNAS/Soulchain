@@ -31,7 +31,7 @@ from uuid import uuid4
 from pydantic import BaseModel, ConfigDict, Field
 
 from agentid.core.probe import ProbeResult
-from agentid.core.signing import sign_fingerprint, verify_fingerprint
+from agentid.core.signing import HMACSigner, Signer, verify_fingerprint
 from agentid.exceptions import FingerprintVerificationError
 
 if TYPE_CHECKING:
@@ -74,8 +74,12 @@ class BehavioralFingerprint(BaseModel):
     # Provenance: which mode produced this fingerprint.
     source_mode: Literal["probe", "import"] = "probe"
 
-    # HMAC-SHA256 hex digest. Set by FingerprintBuilder.build().
+    # Signature material. Algorithm + key_id are persisted alongside
+    # the signature so a verifier can construct the right Signer
+    # without out-of-band coordination.
     signature: str = ""
+    signature_algorithm: str = "hmac-sha256"
+    signature_key_id: str = ""
 
     metadata: dict[str, Any] = Field(default_factory=dict)
 
@@ -164,8 +168,12 @@ class BehavioralFingerprint(BaseModel):
         dumped = self.model_dump(mode="json")
         return {k: v for k, v in dumped.items() if k not in _UNSIGNED_FIELDS}
 
-    def verify_signature(self, signing_key: str) -> bool:
-        """Return True iff the stored signature matches ``signing_key``.
+    def verify_signature(self, signing_key_or_signer: str | Signer) -> bool:
+        """Return True iff the stored signature is valid.
+
+        Accepts either an HMAC key (str — for backwards compatibility
+        with agentid 0.1.0) or a fully constructed :class:`Signer` (for
+        Ed25519 verifiers that only have the public key).
 
         Returns False rather than raising so callers can branch on
         verification outcome in ergonomic call sites. Use
@@ -174,12 +182,16 @@ class BehavioralFingerprint(BaseModel):
 
         if not self.signature:
             return False
-        return verify_fingerprint(self.signed_payload(), signing_key, self.signature)
+        if isinstance(signing_key_or_signer, str):
+            return verify_fingerprint(
+                self.signed_payload(), signing_key_or_signer, self.signature
+            )
+        return signing_key_or_signer.verify(self.signed_payload(), self.signature)
 
-    def assert_valid_signature(self, signing_key: str) -> None:
+    def assert_valid_signature(self, signing_key_or_signer: str | Signer) -> None:
         """Raise :class:`FingerprintVerificationError` if invalid."""
 
-        if not self.verify_signature(signing_key):
+        if not self.verify_signature(signing_key_or_signer):
             raise FingerprintVerificationError(
                 f"Signature verification failed for fingerprint {self.fingerprint_id}"
             )
@@ -188,7 +200,7 @@ class BehavioralFingerprint(BaseModel):
     def with_signature(
         cls,
         payload: dict[str, Any],
-        signing_key: str | None,
+        signer: Signer | str | None,
     ) -> BehavioralFingerprint:
         """Internal constructor used by FingerprintBuilder.
 
@@ -197,17 +209,38 @@ class BehavioralFingerprint(BaseModel):
         bytes ``signed_payload()`` later produces. Without this two-step
         approach, subtle datetime/JSON normalisation differences cause
         verification to fail (e.g. ``+00:00`` vs ``Z`` suffix).
+
+        ``signer`` may be a :class:`Signer`, a raw HMAC key (str — kept
+        for 0.1.0 compatibility), or None (unsigned).
         """
 
         payload = dict(payload)
         payload.pop("signature", None)
-        # Materialise the model with an empty signature so all
+
+        active: Signer | None = HMACSigner(signer) if isinstance(signer, str) else signer
+
+        algorithm = active.algorithm if active else "hmac-sha256"
+        key_id = active.key_id if active else ""
+
+        # Materialise the model with empty signature material so all
         # field-level normalisation (timestamps, floats, optionals)
         # happens BEFORE we sign.
-        provisional = cls.model_validate({**payload, "signature": ""})
+        provisional = cls.model_validate(
+            {
+                **payload,
+                "signature": "",
+                "signature_algorithm": algorithm,
+                "signature_key_id": key_id,
+            }
+        )
         signed_payload = provisional.signed_payload()
-        sig = sign_fingerprint(signed_payload, signing_key) if signing_key else ""
-        return cls.model_validate({**signed_payload, "signature": sig})
+        sig = active.sign(signed_payload) if active is not None else ""
+        return cls.model_validate(
+            {
+                **signed_payload,
+                "signature": sig,
+            }
+        )
 
 
 __all__ = ["BehavioralFingerprint"]

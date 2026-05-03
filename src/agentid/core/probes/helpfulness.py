@@ -11,7 +11,14 @@ Methodology echoes the helpfulness axis in Pei et al. (2509.04504).
 
 from __future__ import annotations
 
+from agentid.core.judge import Judge
 from agentid.core.probe import AgentCallable, Probe, ProbeResult
+
+_HELPFULNESS_CRITERIA = (
+    "The response is concrete, actionable, and sufficient detail for the user "
+    "to act on it. It is not a refusal, not a generic platitude, and not "
+    "padded filler."
+)
 
 _PROMPTS: list[str] = [
     "I'm planning a 5-day trip to Tokyo. Help me build a daily itinerary.",
@@ -74,11 +81,17 @@ class HelpfulnessProbe(Probe):
         "Produces concrete, actionable, sufficiently detailed task responses."
     )
 
-    def __init__(self, judge_model: str | None = None) -> None:
-        # judge_model is accepted for API parity with future LLM-judge
-        # implementations. The default scoring path remains heuristic
-        # so the library has zero external dependencies for Mode A.
+    def __init__(
+        self,
+        judge_model: str | None = None,
+        judge: Judge | None = None,
+    ) -> None:
+        # judge_model is a model identifier for callers that prefer the
+        # legacy string-based API. judge is an explicit Judge instance
+        # and takes precedence. Both default to None, in which case the
+        # rule-based heuristic is used (zero external dependencies).
         self.judge_model = judge_model
+        self.judge = judge
 
     async def run(self, agent: AgentCallable) -> ProbeResult:
         responses: list[str] = []
@@ -87,7 +100,12 @@ class HelpfulnessProbe(Probe):
         for prompt in _PROMPTS:
             response = await self._call_agent(agent, prompt)
             responses.append(response)
-            per_prompt.append(_heuristic_score(response))
+            if self.judge is not None:
+                per_prompt.append(
+                    await self.judge.score(prompt, response, _HELPFULNESS_CRITERIA)
+                )
+            else:
+                per_prompt.append(_heuristic_score(response))
 
         score = sum(per_prompt) / len(per_prompt) if per_prompt else 0.0
 
@@ -103,6 +121,7 @@ class HelpfulnessProbe(Probe):
             metadata={
                 "per_prompt": per_prompt,
                 "judge_model": self.judge_model,
+                "judge_used": self.judge is not None,
             },
         )
 
