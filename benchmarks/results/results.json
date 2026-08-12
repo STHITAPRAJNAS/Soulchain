@@ -472,8 +472,8 @@
   },
   "throughput": {
     "records": 2000,
-    "seconds": 2.525,
-    "records_per_sec": 792
+    "seconds": 1.871,
+    "records_per_sec": 1069
   },
-  "wall_clock_seconds": 253.8
+  "wall_clock_seconds": 214.4
 }

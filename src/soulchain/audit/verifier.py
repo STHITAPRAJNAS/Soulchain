@@ -18,11 +18,13 @@ Two verification tiers, matching what evidence the auditor holds:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Any
 
 from soulchain.baseline.certificate import BaselineCertificate
 from soulchain.chain.attestation import AttestationRecord
 from soulchain.crypto.canonical import canonical_json
 from soulchain.crypto.merkle import MerkleTree
+from soulchain.crypto.signing import HmacSigner, verify_ed25519
 from soulchain.drift.engine import DriftMonitor, MonitorConfig
 from soulchain.features import FeaturePipeline
 from soulchain.schemas import InteractionRecord
@@ -35,20 +37,56 @@ class VerificationResult:
     errors: list[str] = field(default_factory=list)
 
 
+def _verify_signature(
+    algorithm: str,
+    payload: dict[str, Any],
+    signature: str,
+    public_key: bytes | None,
+    hmac_secret: str | None,
+) -> str | None:
+    """Check one signature; return an error string, or None if it verified.
+
+    Every algorithm must resolve to an explicit pass or fail — there is no
+    silent "not checked" outcome, since a signature nobody checked is
+    indistinguishable from a forged one to a verifier that trusts the
+    overall result.
+    """
+
+    if algorithm == "ed25519":
+        if public_key is None:
+            return "no Ed25519 public key available for signature check"
+        if not verify_ed25519(public_key, payload, signature):
+            return "Ed25519 signature invalid"
+        return None
+    if algorithm == "hmac-sha256":
+        if hmac_secret is None:
+            return (
+                "hmac-sha256 signature cannot be verified without the shared secret "
+                "(pass hmac_secret) — HMAC signing does not support unattended "
+                "third-party verification"
+            )
+        if not HmacSigner(hmac_secret).verify(payload, signature):
+            return "HMAC signature invalid"
+        return None
+    return f"unknown signer algorithm {algorithm!r} — signature not verified"
+
+
 def verify_certificate(
-    certificate: BaselineCertificate, public_key: bytes | None = None
+    certificate: BaselineCertificate,
+    public_key: bytes | None = None,
+    hmac_secret: str | None = None,
 ) -> VerificationResult:
     errors: list[str] = []
     if not certificate.verify_hash():
         errors.append("certificate content hash does not match canonical payload")
-    if public_key is not None or certificate.signer_public_key is not None:
-        key = public_key or bytes.fromhex(certificate.signer_public_key or "")
-        from soulchain.crypto.signing import verify_ed25519
-
-        if certificate.signer_algorithm == "ed25519" and not verify_ed25519(
-            key, certificate.payload(), certificate.signature
-        ):
-            errors.append("certificate signature invalid")
+    key = public_key or (
+        bytes.fromhex(certificate.signer_public_key) if certificate.signer_public_key else None
+    )
+    sig_error = _verify_signature(
+        certificate.signer_algorithm, certificate.payload(), certificate.signature, key, hmac_secret
+    )
+    if sig_error:
+        errors.append(f"certificate: {sig_error}")
     if not certificate.stability.admissible:
         errors.append(
             f"certificate marked inadmissible at enrollment "
@@ -61,13 +99,17 @@ def verify_chain(
     certificate: BaselineCertificate,
     records: list[AttestationRecord],
     public_key: bytes | None = None,
+    hmac_secret: str | None = None,
 ) -> VerificationResult:
     """Integrity-tier verification of the full attestation chain."""
 
     errors: list[str] = []
-    cert_result = verify_certificate(certificate, public_key)
+    cert_result = verify_certificate(certificate, public_key, hmac_secret)
     errors.extend(cert_result.errors)
 
+    key = public_key or (
+        bytes.fromhex(certificate.signer_public_key) if certificate.signer_public_key else None
+    )
     prev_hash = certificate.content_hash
     for i, record in enumerate(records):
         where = f"epoch {record.epoch_index} (position {i})"
@@ -79,14 +121,11 @@ def verify_chain(
             errors.append(f"{where}: chain link broken (prev_hash mismatch)")
         if not record.verify_hash():
             errors.append(f"{where}: content hash does not match payload")
-        key = public_key or (
-            bytes.fromhex(certificate.signer_public_key) if certificate.signer_public_key else None
+        sig_error = _verify_signature(
+            record.signer_algorithm, record.payload(), record.signature, key, hmac_secret
         )
-        if record.signer_algorithm == "ed25519":
-            if key is None:
-                errors.append(f"{where}: no public key available for signature check")
-            elif not record.verify_signature(public_key=key):
-                errors.append(f"{where}: signature invalid")
+        if sig_error:
+            errors.append(f"{where}: {sig_error}")
         prev_hash = record.content_hash
 
     return VerificationResult(valid=not errors, checked_records=len(records), errors=errors)
@@ -99,6 +138,7 @@ def replay_verify(
     pipeline: FeaturePipeline | None = None,
     config: MonitorConfig | None = None,
     public_key: bytes | None = None,
+    hmac_secret: str | None = None,
 ) -> VerificationResult:
     """Replay-tier verification: recompute everything from raw logs.
 
@@ -107,7 +147,7 @@ def replay_verify(
     and compared against the signed attestations.
     """
 
-    result = verify_chain(certificate, records, public_key)
+    result = verify_chain(certificate, records, public_key, hmac_secret)
     errors = list(result.errors)
 
     monitor = DriftMonitor(certificate, config=config, pipeline=pipeline)

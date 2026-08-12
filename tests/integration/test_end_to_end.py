@@ -7,6 +7,7 @@ import pytest
 from soulchain import (
     DriftStatus,
     Ed25519Signer,
+    HmacSigner,
     IdentityVerdict,
     JsonlLedger,
     Soulchain,
@@ -157,3 +158,50 @@ class TestJsonlLedgerPersistence:
 
         records = list(JsonlLedger(path))
         assert not verify_chain(sc.certificate, records).valid
+
+
+class TestHmacVerification:
+    """HMAC is a symmetric fallback: verification requires the shared
+    secret, and MUST fail closed (not silently pass) without it."""
+
+    @pytest.fixture(scope="class")
+    def hmac_lifecycle(self):
+        secret = "operator-secret"
+        sc = Soulchain(
+            agent_id="hmac-agent",
+            signer=HmacSigner(secret),
+            window_size=WINDOW,
+            enrollment_windows=ENROLL_WINDOWS,
+        )
+        sim = AgentSimulator(Persona(), seed=5)
+        for r in sim.stream(WINDOW * ENROLL_WINDOWS):
+            sc.observe(r)
+        attestations = [a for r in sim.stream(WINDOW * 3) if (a := sc.observe(r))]
+        return sc, secret, attestations
+
+    def test_valid_secret_verifies(self, hmac_lifecycle):
+        sc, secret, attestations = hmac_lifecycle
+        result = verify_chain(sc.certificate, attestations, hmac_secret=secret)
+        assert result.valid, result.errors
+
+    def test_missing_secret_fails_closed(self, hmac_lifecycle):
+        # This is the regression case: no secret must NEVER be silently
+        # treated as "verified" — that would let a forged HMAC-signed
+        # chain (or certificate) pass integrity verification undetected.
+        sc, _, attestations = hmac_lifecycle
+        result = verify_chain(sc.certificate, attestations)
+        assert not result.valid
+        assert any("hmac" in e.lower() for e in result.errors)
+
+    def test_wrong_secret_fails(self, hmac_lifecycle):
+        sc, _, attestations = hmac_lifecycle
+        result = verify_chain(sc.certificate, attestations, hmac_secret="wrong-secret")
+        assert not result.valid
+
+    def test_forged_signature_rejected_even_with_correct_secret(self, hmac_lifecycle):
+        sc, secret, attestations = hmac_lifecycle
+        data = attestations[0].model_dump(mode="json")
+        data["signature"] = "deadbeef" * 8
+        forged = AttestationRecord.model_validate(data)
+        result = verify_chain(sc.certificate, [forged, *attestations[1:]], hmac_secret=secret)
+        assert not result.valid

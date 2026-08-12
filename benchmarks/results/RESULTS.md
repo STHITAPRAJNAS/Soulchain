@@ -54,7 +54,7 @@ Config: window=50, enrollment=20 windows, 10 pre / 20 post windows, seeds=[1, 2,
 
 ## Throughput
 
-- 792 interactions/second through the full observe→extract→score path (single core)
+- 1,069 interactions/second through the full observe→extract→score path (single core)
 
 ## AUC by channel
 

@@ -227,9 +227,22 @@ def categorical_jsd(baseline_probs: dict[str, float], observed: dict[str, int]) 
 
 
 def cosine_distance(a: np.ndarray, b: np.ndarray) -> float:
+    """1 - cosine similarity, in [0, 2].
+
+    Cosine similarity is undefined when either vector has zero norm (a
+    degenerate signature — e.g. an all-empty-response window). Treating
+    that as "distance 0" would report a collapsed signature as identical
+    to the baseline, which is the opposite of what a drift detector
+    should do. Only two zero vectors are genuinely indistinguishable
+    (distance 0); a zero vector against a non-degenerate baseline is
+    reported as maximally anomalous.
+    """
+
     na, nb = float(np.linalg.norm(a)), float(np.linalg.norm(b))
-    if na == 0 or nb == 0:
+    if na == 0 and nb == 0:
         return 0.0
+    if na == 0 or nb == 0:
+        return 2.0
     return float(1.0 - np.dot(a, b) / (na * nb))
 
 

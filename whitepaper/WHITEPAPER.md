@@ -118,7 +118,7 @@ Contributions:
    third-party verification protocol and a privacy posture in which no
    signed artifact contains interaction content.
 4. A complete **open implementation** (~3k lines, three telemetry
-   adapters, 78 tests) and a **reproducible benchmark harness** with
+   adapters, 89 tests) and a **reproducible benchmark harness** with
    ground-truth drift injection, released with this paper.
 
 ## 2. Problem statement and design goals
@@ -701,7 +701,7 @@ BaselineCertificate {
 ```bash
 git clone <repository> && cd <repository>
 pip install -e ".[dev]"
-pytest -q                      # 78 tests incl. end-to-end tamper detection
+pytest -q                      # 89 tests incl. end-to-end tamper detection
 python benchmarks/run.py       # regenerates benchmarks/results/*
 python examples/03_third_party_audit.py   # the full audit protocol, live
 ```

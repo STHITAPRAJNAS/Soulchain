@@ -56,11 +56,15 @@ class SemanticExtractor:
         self.ngram = ngram
 
     def extract(self, record: InteractionRecord) -> FeatureSample:
+        # Always emit the signature, even for empty text: lexical_signature
+        # returns the zero vector in that case, and a window of empty
+        # responses should collapse the window centroid toward zero (and
+        # register as anomalous via cosine_distance) rather than the
+        # feature silently going unscored.
         sample = FeatureSample()
-        if record.response_text:
-            sample.vectors["lexical_signature"] = lexical_signature(
-                record.response_text, self.dim, self.ngram
-            )
+        sample.vectors["lexical_signature"] = lexical_signature(
+            record.response_text, self.dim, self.ngram
+        )
         return sample
 
 

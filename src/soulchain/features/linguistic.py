@@ -32,6 +32,13 @@ class LinguisticExtractor:
         text = record.response_text
         sample = FeatureSample()
         if not text:
+            # An empty response is itself a behavioral data point (the agent
+            # stopped writing) — record it as zero rather than omitting the
+            # feature, so a window of empty responses registers as a length
+            # collapse instead of vanishing from the length/format channels.
+            sample.scalars["response_chars"] = 0.0
+            sample.scalars["response_words"] = 0.0
+            sample.categoricals["response_format"] = ["empty"]
             return sample
 
         words = _words(text)

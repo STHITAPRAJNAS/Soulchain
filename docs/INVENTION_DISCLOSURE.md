@@ -155,7 +155,7 @@ of the baseline certificate.
 ## Reduction to practice
 
 Implemented in the accompanying repository (Python): full lifecycle,
-three telemetry adapters, 78-test suite including end-to-end tamper
+three telemetry adapters, 89-test suite including end-to-end tamper
 detection, and a reproducible benchmark demonstrating detection of six
 injected drift classes with calibrated false-alarm control
 (`benchmarks/results/`). Inventor: repository owner. Date of this

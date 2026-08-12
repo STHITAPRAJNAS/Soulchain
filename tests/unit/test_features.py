@@ -6,6 +6,7 @@ from soulchain.features import default_pipeline, lexical_signature
 from soulchain.features.action import ActionExtractor
 from soulchain.features.interaction import InteractionExtractor
 from soulchain.features.linguistic import LinguisticExtractor
+from soulchain.features.semantic import SemanticExtractor
 from soulchain.schemas import InteractionRecord, ToolCall, ToolCallStatus
 
 
@@ -39,9 +40,15 @@ class TestLinguistic:
         assert s.scalars["code_block_present"] == 1.0
         assert s.categoricals["response_format"] == ["code"]
 
-    def test_empty_response_yields_nothing(self):
+    def test_empty_response_recorded_as_zero_not_omitted(self):
+        # An empty response is a behavioral signal (the agent stopped
+        # writing), not a missing observation — it must show up as a
+        # zero-length data point so a window of empty responses registers
+        # as a length collapse instead of vanishing from the channel.
         s = LinguisticExtractor().extract(record(response_text=""))
-        assert s.scalars == {}
+        assert s.scalars["response_chars"] == 0.0
+        assert s.scalars["response_words"] == 0.0
+        assert s.categoricals["response_format"] == ["empty"]
 
 
 class TestAction:
@@ -95,6 +102,17 @@ class TestSemantic:
         formal = lexical_signature("The comprehensive assessment indicates satisfactory results.")
         casual = lexical_signature("yeah so basically its all cool and stuff lol")
         assert float(np.dot(formal, casual)) < 0.9
+
+    def test_empty_text_yields_zero_vector(self):
+        assert np.array_equal(lexical_signature(""), np.zeros(64))
+
+    def test_extractor_always_emits_signature_even_for_empty_response(self):
+        # The signature must always be present in the sample — including
+        # as a zero vector for an empty response — so the vector channel
+        # never silently skips scoring a window (see WindowSignature).
+        s = SemanticExtractor().extract(record(response_text=""))
+        assert "lexical_signature" in s.vectors
+        assert np.array_equal(s.vectors["lexical_signature"], np.zeros(64))
 
 
 class TestPipeline:

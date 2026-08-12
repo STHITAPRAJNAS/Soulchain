@@ -7,6 +7,7 @@ from soulchain.drift import (
     CusumDetector,
     PageHinkleyDetector,
     categorical_psi,
+    cosine_distance,
     histogram_counts,
     jensen_shannon,
     ks_pvalue,
@@ -97,6 +98,25 @@ class TestWasserstein:
         shifted = normalized_wasserstein(list(RNG.normal(115, 10, 300)), ps, vs)
         assert same < 0.2
         assert shifted > 0.8  # 1.5 sigma ≈ 1.1 IQR
+
+
+class TestCosineDistance:
+    def test_identical_vectors_zero_distance(self):
+        v = np.array([1.0, 2.0, 3.0])
+        assert cosine_distance(v, v) == pytest.approx(0.0, abs=1e-9)
+
+    def test_both_zero_vectors_is_not_drift(self):
+        z = np.zeros(4)
+        assert cosine_distance(z, z) == 0.0
+
+    def test_one_zero_vector_is_maximal_drift_not_zero(self):
+        # A collapsed live-window signature (e.g. an all-empty-response
+        # window) compared against a real baseline centroid must NOT be
+        # reported as identical — that would hide the collapse from the
+        # semantic drift channel entirely.
+        baseline = np.array([1.0, 0.0, 0.0])
+        assert cosine_distance(np.zeros(3), baseline) == 2.0
+        assert cosine_distance(baseline, np.zeros(3)) == 2.0
 
 
 class TestSequential:
