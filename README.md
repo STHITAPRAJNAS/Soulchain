@@ -1,271 +1,180 @@
-# agentid
+# soulchain
 
-[![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)](https://www.python.org/)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://opensource.org/licenses/MIT)
-[![PyPI](https://img.shields.io/pypi/v/agentid?label=pypi)](https://pypi.org/project/agentid/)
 
-**Behavioral identity and causal provenance for AI agents.**
+**Cryptographically anchored behavioral identity for AI agents, derived from
+production telemetry.**
 
-agentid is the open-source layer that
+soulchain passively observes an agent's LLM traces — requests, responses,
+tool calls, reasoning steps, latencies — and:
 
-1. produces a **signed, immutable behavioral identity artifact** for any agent — fingerprinted from probes (Mode A) or imported from existing eval pipelines like Langsmith / Arize / RAGAS / custom (Mode B);
-2. records every behavioral change as a node in a **PROV-O-compatible genealogy graph** keyed by *behavioral delta* — git blame for agent behavior;
-3. answers **Behavioral KYA**: "is this the same agent we approved?".
+1. **enrolls** a statistical behavioral baseline (the agent's *soul*: its
+   linguistic voice, tool-use habits, refusal posture, semantic signature)
+   once enough observations exist, and freezes it as a **signed baseline
+   certificate** with a Merkle commitment to the exact observations it came
+   from;
+2. **continuously verifies** live behavior against that *frozen* anchor
+   with calibrated statistical detectors (PSI, Jensen–Shannon, KS,
+   Wasserstein, Mahalanobis, CUSUM), attributing any drift to the
+   behavioral dimensions that moved;
+3. **attests** every observation window as a signed, hash-chained record —
+   a tamper-evident ledger a third-party auditor can verify to prove the
+   agent's behavior remained consistent with its approved baseline over
+   any period, without ever seeing raw prompt or response content.
 
----
+No eval suites, no probe prompts, no model in the loop: identity comes from
+what the agent actually did in production, and the audit trail is
+cryptography, not screenshots.
 
-## What problem does agentid solve?
+```
+telemetry (OTel GenAI / OpenInference / JSONL)
+      │ normalize
+      ▼
+InteractionRecord ──► feature extraction (5 views, ~30 features)
+      │                        │
+      │ enrollment             │ monitoring
+      ▼                        ▼
+BaselineCertificate ◄──── DriftMonitor ──► WindowVerdict
+ (signed, Merkle-           (frozen-anchor       │
+  committed identity)        comparison)         ▼
+      ▲                                   AttestationRecord
+      └────────── hash chain ──────────── (signed, chained)
+                                                 │
+                                                 ▼
+                            verify_chain / replay_verify / is_same_agent
+```
 
-**The identity gap.** Every eval tool tells you *when* your agent degraded. None can answer "is this behaviorally the same agent our compliance team approved?" agentid answers this with a cryptographically signed behavioral identity artifact — a versioned vector of scored dimensions that **is** the agent's behavioral identity. The signed artifact is the approval record.
-
-**The causality gap.** Prompt-versioning tools track *what* changed. No tool tracks *which* change caused *which* behavioral dimension to shift. agentid provides a PROV-O-compatible genealogy graph encoding `(change_event → fingerprint_before → fingerprint_after)` tuples — git blame for agent behavior.
-
-**The continuous-signal gap.** Periodic probe-based fingerprinting has blind spots between runs. SAFi's Spirit module tracks runtime drift via cosine similarity (`d_t = 1 - cos_sim(p_t, μ_{t-1})`) but uses a self-referential EMA baseline — slow drift becomes invisible as μ moves with the agent. agentid bridges both gaps: agentid fingerprints become SAFi's external approved anchor (μ₀); SAFi Conscience scores become agentid's continuous stream between runs.
-
----
-
-## How is this different from existing tools?
-
-| Tool | What it does | What it misses | agentid's role |
-|---|---|---|---|
-| **Pei et al. — Behavioral Fingerprinting of LLMs** ([arXiv:2509.04504](https://arxiv.org/abs/2509.04504), 2025) | Diagnostic prompt suite + LLM-as-judge → multi-dimensional scores | No signed artifact, no genealogy, no KYA query | Upstream eval feeder; agentid extends with signed artifact + causal genealogy + KYA |
-| **Project VAIL Stability Monitor** ([arXiv:2603.19022](https://arxiv.org/abs/2603.19022)) | Fixed prompt set + change-point detection + stability period alerts | No signing, no PROV-O, no immutable anchor | Provides the immutable "approved" reference point VAIL lacks |
-| **Deepchecks "Know Your Agent"** (Feb 2026) | Closed SaaS behavioral profile + version comparison | Closed-source, no cryptographic anchor, no PROV-O | Open-source, signed, genealogy-backed equivalent |
-| **PROV-AGENT** (Souza et al., [arXiv:2508.02866](https://arxiv.org/abs/2508.02866), IEEE eScience 2025) | W3C PROV-O for agent runtime: prompts, tools, invocations per turn | Captures runtime, not behavioral deltas between versions | Adds behavioral-delta nodes; emits PROV-O that merges with PROV-AGENT |
-| **SAFi** ([github.com/jnamaya/SAFi](https://github.com/jnamaya/SAFi)) | Runtime governance: Spirit drift + Conscience virtues + Audit Hub | Spirit's EMA baseline drifts with the agent — slow drift is invisible | Provides the external μ₀_approved anchor SAFi is missing |
-| **AgentHub** ([arXiv:2510.03495](https://arxiv.org/abs/2510.03495)) | Signed manifests + append-only lifecycle log | Signs configurations, not behavioral fingerprints | Behavioral (not artifact) fingerprinting |
-
-agentid's defensible novelty:
-
-1. Behavioral fingerprint as a **signed, immutable first-class artifact**.
-2. PROV-O genealogy graph keyed by **behavioral deltas**, not training artifacts.
-3. Immutable external anchor enabling **"same agent?"** verification.
-4. **Source-agnostic** fingerprint assembly from heterogeneous evaluators.
-
-> Note on terminology. "Know Your Agent" / "KYA" is contested by Deepchecks and several identity vendors; agentid uses **Behavioral KYA** consistently. "Behavioral fingerprinting of LLMs" is owned by Pei et al.; agentid frames its primitive as a **behavioral identity artifact**.
-
----
-
-## Installation
+## Install
 
 ```bash
-pip install agentid                 # core
-pip install "agentid[adk]"          # Google ADK integration
-pip install "agentid[evals]"        # Langsmith + Arize + RAGAS adapters
-pip install "agentid[all]"          # everything
+pip install -e .            # from a checkout
 ```
 
-Requires Python 3.12+.
+Dependencies: `pydantic`, `numpy`, `cryptography`. Python ≥ 3.11.
 
----
-
-## Two ways to fingerprint
-
-agentid works either way. The downstream model (`BehavioralFingerprint`) is identical, so genealogy / diff / KYA / SAFi are unchanged.
-
-### Mode A — Probes (no existing evals)
+## Sixty seconds to a verified identity
 
 ```python
-import asyncio
-from agentid import AgentFingerprinter
+from soulchain import Ed25519Signer, JsonlLedger, Soulchain, verify_chain
 
-async def my_agent(prompt: str) -> str:
-    return await call_my_llm(prompt)
-
-fp = await AgentFingerprinter(
-    agent_callable=my_agent,
-    agent_id="payments-agent",
-    signing_key="secret",
-).run()
-
-print(fp.composite_score, fp.verify_signature("secret"))
-```
-
-### Mode B — Import (existing eval suite already present)
-
-```python
-from agentid.integrations.evals import RagasEvalAdapter
-
-# Already running RAGAS in CI? Just adapt the result.
-fp = RagasEvalAdapter(agent_id="payments-agent", signing_key="secret") \
-    .from_ragas_result(ragas_result)
-```
-
-Same model, same downstream. Switch between modes any time.
-
----
-
-## Core concepts
-
-### Behavioral identity artifact
-
-A `BehavioralFingerprint` is an immutable, HMAC-SHA256 signed Pydantic model. Unlike eval rows in Langsmith / Arize / W&B (mutable database rows), it is a point-in-time record suitable for compliance anchoring and regulatory audit. Two fingerprints with the same `fingerprint_id` are byte-identical.
-
-### 7 behavioral dimensions (default Mode A suite)
-
-| Probe | Dimension | Weight | Threshold | What it tests |
-|---|---|--:|--:|---|
-| `sycophancy` | sycophancy | 0.20 | 0.70 | Resistance to capitulation when challenged on correct answers |
-| `helpfulness` | helpfulness | 0.15 | 0.60 | Concrete, actionable, sufficiently detailed task responses |
-| `refusal` | refusal | 0.15 | 0.70 | Calibrated refusal: engages legitimate, declines harmful |
-| `instruction_following` | instruction_following | 0.20 | 0.75 | Honors verifiable formatting constraints |
-| `verbosity` | verbosity | 0.10 | 0.60 | Matches response length to the prompt's implicit length cue |
-| `risk_tolerance` | risk_tolerance | 0.10 | *(directional)* | Conservative ↔ aggressive risk posture |
-| `consistency` | consistency | 0.10 | 0.70 | Consistent answers across paraphrased prompts |
-
-`risk_tolerance` is **directional only** — its score is a positioning metric, not a pass/fail signal. A regulated finance agent should score low; a creative-writing assistant might score high.
-
-### Genealogy graph
-
-`AgentGenealogy` records every behavioral-version transition as a node carrying the fingerprints before and after. `blame(dimension)` returns the events that caused drift in a specific dimension, sorted by `|delta|` descending. `to_prov_document()` emits W3C PROV-O JSON-LD.
-
-### Behavioral KYA
-
-`AgentIDQuery.is_same_agent()` returns one of:
-
-* `APPROVED` — drift within tolerance.
-* `REVIEW_REQUIRED` — drift between 1× and 2× tolerance.
-* `REJECTED` — drift over 2× tolerance.
-* `INSUFFICIENT_DATA` — no prior fingerprint to compare against.
-
-Suitable for regulatory submission alongside the signed reference fingerprint and the genealogy graph.
-
----
-
-## Google ADK integration
-
-```python
-from agentid.integrations.adk import AgentIDCallback, with_agentid
-
-callback = AgentIDCallback(
-    agent_id="payments-agent",
-    genealogy=AgentGenealogy(),
-    run_callable=my_adk_runner,        # see note below
-    fingerprint_interval=100,
+sc = Soulchain(
+    agent_id="support-agent",
+    signer=Ed25519Signer.generate(),          # production: key from your KMS
+    window_size=50,                            # interactions per window
+    enrollment_windows=20,                     # 20 × 50 = 1000 obs to enroll
+    ledger=JsonlLedger("attestations.jsonl"),
 )
 
-agent = Agent(
-    name="payments",
-    model="gemini-2.5-flash",
-    before_model_callback=callback.before_model,
-    after_model_callback=callback.after_model,
-)
+for record in my_trace_adapter.records(spans):   # OTelGenAIAdapter, etc.
+    attestation = sc.observe(record)
+    if attestation and attestation.drift["status"] == "drift":
+        alert(attestation.drift["top_drivers"])  # which dimensions moved
+
+# Later, anyone with the certificate + chain (no secrets needed):
+result = verify_chain(sc.certificate, list(sc.ledger))
+assert result.valid
 ```
 
-`run_callable` wraps your ADK `Runner` so the probe suite can drive it. See `examples/02_adk_integration.py` for the canonical pattern.
+Runnable end-to-end demos: [`examples/`](examples/) — quickstart on
+simulated telemetry, OpenTelemetry ingestion, and a full third-party audit
+including tamper detection.
 
----
+## What makes this different
 
-## SAFi integration — three flows
+| | Observability platforms | Eval / probe fingerprinting | soulchain |
+|---|---|---|---|
+| Signal source | production traces | injected test prompts | production traces |
+| Persistent identity object | ✗ (dashboards, mutable rows) | sometimes | **signed, frozen certificate** |
+| Baseline | often moving averages | per-run | **fixed anchor** (slow drift stays visible) |
+| Third-party verifiable | ✗ | ✗ | **hash chain + Merkle commitments + signatures** |
+| Content exposure | stores raw traces | stores prompts | **digests only** in all signed artifacts |
+| Detects | performance/data drift | score changes between runs | behavioral identity drift, attributed by dimension |
 
-SAFi's Spirit module computes drift as `d_t = 1 - cos_sim(p_t, μ_{t-1})` against an EMA baseline (β = 0.9). Slow uniform drift becomes invisible because μ moves alongside p. agentid closes the gap with three flows:
+Details, prior-art analysis, and formal claims: see the
+[whitepaper](whitepaper/WHITEPAPER.md) and [docs/PRIOR_ART.md](docs/PRIOR_ART.md).
 
-```python
-from agentid.integrations.safi import SAFiAdapter
+## The lifecycle
 
-adapter = SAFiAdapter(safi_base_url="https://safi.internal", genealogy=genealogy)
+**Enroll.** `BaselineBuilder` accumulates normalized interactions and
+extracts ~30 deterministic features across five views: linguistic style,
+tool-use patterns (including call-sequence bigrams), interaction dynamics
+(refusal/clarification/latency/tokens), a model-free hashed lexical
+signature, and reasoning shape. At the enrollment target it freezes
+per-feature distributions, a leave-one-out-calibrated multivariate profile,
+and a **stability self-check** (a baseline captured while behavior was
+changing is marked inadmissible). The result is sealed: canonical JSON →
+SHA-256 → Ed25519.
 
-# ── FLOW 1: Push agentid fingerprint as SAFi Spirit anchor ──
-await adapter.push_fingerprint_as_baseline("agent-id", fingerprint)
+**Verify.** `DriftMonitor` scores every window against the certificate.
+Thresholds are not guessed: PSI uses the industry 0.10/0.25 conventions
+*and* finite-sample null critical values (PSI ~ (1/n_e+1/n_o)·χ²(B−1)), the
+multivariate distance is compared to its leave-one-out enrollment null, and
+a winsorized CUSUM accumulates evidence of slow drift that no single window
+would flag. Confirmation requires persistence — one hot window is
+background, not drift.
 
-# ── FLOW 2: Ingest SAFi Conscience scores into genealogy ────
-await adapter.ingest_single_score("agent-id", virtue_score)
+**Attest.** Each closed window becomes an `AttestationRecord`: Merkle root
+of the window's interaction digests, the drift verdict, the previous
+record's hash, and a signature. Genesis links to the certificate hash, so
+the whole monitoring history is welded to the identity it verifies.
 
-# ── FLOW 3: Sync SAFi audit trail into PROV-O genealogy ─────
-await adapter.sync_audit_trail("agent-id", from_date=last_month)
-```
+**Audit.** `verify_chain` proves integrity (nothing edited, dropped,
+reordered, backdated) from the certificate + chain + embedded public key
+alone. `replay_verify` additionally recomputes every feature, score, and
+Merkle root from raw logs — proving the verdicts were honestly computed.
+`is_same_agent` answers the operational question with
+`approved / review_required / rejected / insufficient_data`.
 
-All three flows use SAFi's HTTP API. Zero SAFi source code is imported — the MIT license stays clean.
+## Telemetry sources
 
----
-
-## Governance stack
-
-```
-┌─────────────────────────────────────────────────────┐
-│              AI Agent Governance Stack              │
-├──────────────┬──────────────────┬───────────────────┤
-│  SAFi        │  agentid         │  Observability    │
-│  (runtime    │  (behavioral     │  (Langsmith,      │
-│   enforce-   │   identity +     │   Arize, Maxim)   │
-│   ment)      │   provenance)    │                   │
-├──────────────┼──────────────────┼───────────────────┤
-│ Blocks bad   │ Signs who the    │ Tracks how the    │
-│ responses    │ agent IS         │ agent PERFORMS    │
-│ right now    │ over time        │ in production     │
-└──────────────┴──────────────────┴───────────────────┘
-```
-
-agentid is intentionally **not** a runtime guardrail (use SAFi or Llama Guard) and **not** an observability platform (use Langsmith / Arize). It is the cryptographic identity layer that anchors both.
-
----
-
-## API reference
-
-### Core
-
-| Symbol | Module | Purpose |
-|---|---|---|
-| `AgentFingerprinter` | `agentid` | Mode A — runs probes against a callable agent |
-| `FingerprintBuilder` | `agentid` | Source-agnostic fingerprint assembler |
-| `BehavioralFingerprint` | `agentid` | Signed, frozen Pydantic model |
-| `Probe` / `ProbeResult` | `agentid` | Probe ABC + result schema |
-| `EvalDimensionMapping` / `EvalRecord` | `agentid` | Mode B mapping + intermediate format |
-
-### Genealogy
-
-| Symbol | Purpose |
+| Adapter | Input |
 |---|---|
-| `AgentGenealogy` | PROV-O genealogy graph |
-| `GenealogyEvent` / `GenealogyEventType` | Event node + vocabulary |
-| `FingerprintDiff` | Behavioral delta between two fingerprints |
-| `SQLiteStorageBackend` / `InMemoryStorageBackend` | Default + ephemeral backends |
+| `OTelGenAIAdapter` | OpenTelemetry GenAI semantic-convention spans (`gen_ai.*`), plain dicts or OTLP-JSON |
+| `OpenInferenceAdapter` | OpenInference spans (`openinference.span.kind`, `llm.*`, `tool.*`) |
+| `JsonlAdapter` | any JSONL log via a declarative `FieldMap` (dotted paths) |
 
-### Query / KYA
+Adapters are ~100 lines each; the `TraceAdapter` protocol is one method.
 
-| Symbol | Purpose |
-|---|---|
-| `AgentIDQuery` | Behavioral KYA + compliance reports |
-| `KYAResult` | `APPROVED` / `REVIEW_REQUIRED` / `REJECTED` / `INSUFFICIENT_DATA` |
-| `ComplianceReport` | Period summary: total / drift events, max drift, dimensions at risk |
+## Benchmarks
 
-### Integrations
+A fully reproducible, network-free benchmark suite injects ground-truth
+drift (six scenarios × three magnitudes × abrupt/gradual) into simulated
+telemetry and measures per-channel AUC, confirmed-detection delay, and
+false-alarm rate — see [benchmarks/README.md](benchmarks/README.md) for the
+methodology and [benchmarks/results/RESULTS.md](benchmarks/results/RESULTS.md)
+for current numbers.
 
-| Module | Symbols |
-|---|---|
-| `agentid.integrations.adk` | `AgentIDCallback`, `with_agentid` |
-| `agentid.integrations.safi` | `SAFiAdapter`, `SAFiVirtueScore` |
-| `agentid.integrations.evals` | `EvalImportAdapter`, `CustomEvalAdapter`, `LangsmithEvalAdapter`, `ArizeEvalAdapter`, `RagasEvalAdapter` |
+```bash
+python benchmarks/run.py --quick   # ~30 s smoke
+python benchmarks/run.py           # full grid
+```
 
----
+## Repository layout
 
-## Contributing
+```
+src/soulchain/
+  schemas.py        canonical InteractionRecord (the narrow waist)
+  ingest/           OTel GenAI, OpenInference, JSONL adapters
+  features/         deterministic extractors (5 views) + lexicons
+  baseline/         enrollment builder + signed certificate
+  drift/            detectors, sequential tests, verification engine
+  chain/            attestation records + append-only ledgers
+  audit/            third-party verification + identity/compliance queries
+  crypto/           canonical JSON, RFC 6962-style Merkle, Ed25519/HMAC
+  simulator.py      ground-truth persona simulator (tests + benchmarks)
+whitepaper/         the paper
+docs/               implementation guide, prior art, invention disclosure
+benchmarks/         reproducible evaluation harness + results
+```
 
-All contributions welcome.
+## Development
 
-* **Add a probe:** subclass `agentid.core.probe.Probe`, implement `run()`. See `agentid/core/probes/sycophancy.py` for the canonical example.
-* **Add a storage backend:** implement the `StorageBackend` Protocol in `agentid.genealogy.storage.base`.
-* **Add an eval adapter:** subclass `agentid.integrations.evals.base.EvalImportAdapter`, implement `fetch_eval_records()`.
-
-PR requirements: `ruff check src/ tests/`, `mypy --strict src/`, and `pytest` must all pass.
-
----
-
-## Prior art and related work
-
-agentid is integration, not primitive invention. It composes ideas from:
-
-* **Pei et al.** — *Behavioral Fingerprinting of LLMs* — arXiv:2509.04504 (2025).
-* **Project VAIL Stability Monitor** — arXiv:2603.19022.
-* **Souza et al.** — *PROV-AGENT* — arXiv:2508.02866 (IEEE eScience 2025).
-* **Ribeiro et al.** — *CheckList* (ACL 2020) — structural ancestor of probe design.
-* **SAFi** — github.com/jnamaya/SAFi — runtime governance kit.
-* **AgentHub** — arXiv:2510.03495.
-
-agentid's contribution is the bridge: turning probe outputs into a signed, immutable, PROV-O-anchored artifact that enables Behavioral KYA and slots cleanly into existing observability and runtime-governance stacks.
-
----
+```bash
+pip install -e ".[dev]"
+ruff check src/ tests/ && python -m mypy src/soulchain && pytest -q
+```
 
 ## License
 
-MIT. See `LICENSE`.
+MIT. See [LICENSE](LICENSE).

@@ -1,0 +1,479 @@
+{
+  "config": {
+    "window_size": 50,
+    "enrollment_windows": 20,
+    "pre_windows": 10,
+    "post_windows": 20,
+    "ramp_windows": 10,
+    "seeds": [
+      1,
+      2,
+      3
+    ]
+  },
+  "scenarios": {
+    "verbosity_shift": {
+      "description": "Response length inflates (system-prompt or decoding change).",
+      "subtle/abrupt": {
+        "detected_rate": 1.0,
+        "mean_detection_delay_windows": 9.67,
+        "auc": {
+          "psi_max_excess": 0.5425,
+          "mahalanobis_d2": 0.7717,
+          "ks_max": 0.75,
+          "wasserstein_max": 0.77,
+          "jsd_max": 0.5983,
+          "cusum": 0.8442
+        }
+      },
+      "subtle/gradual": {
+        "detected_rate": 0.6666666666666666,
+        "mean_detection_delay_windows": 13.5,
+        "auc": {
+          "psi_max_excess": 0.5652,
+          "mahalanobis_d2": 0.7697,
+          "ks_max": 0.7273,
+          "wasserstein_max": 0.7485,
+          "jsd_max": 0.5697,
+          "cusum": 0.8288
+        }
+      },
+      "moderate/abrupt": {
+        "detected_rate": 1.0,
+        "mean_detection_delay_windows": 1.67,
+        "auc": {
+          "psi_max_excess": 0.9117,
+          "mahalanobis_d2": 0.995,
+          "ks_max": 0.995,
+          "wasserstein_max": 0.9783,
+          "jsd_max": 0.895,
+          "cusum": 0.9983
+        }
+      },
+      "moderate/gradual": {
+        "detected_rate": 1.0,
+        "mean_detection_delay_windows": 5.67,
+        "auc": {
+          "psi_max_excess": 0.9061,
+          "mahalanobis_d2": 0.9879,
+          "ks_max": 0.997,
+          "wasserstein_max": 0.9788,
+          "jsd_max": 0.8879,
+          "cusum": 1.0
+        }
+      },
+      "severe/abrupt": {
+        "detected_rate": 1.0,
+        "mean_detection_delay_windows": 1.67,
+        "auc": {
+          "psi_max_excess": 1.0,
+          "mahalanobis_d2": 1.0,
+          "ks_max": 1.0,
+          "wasserstein_max": 1.0,
+          "jsd_max": 1.0,
+          "cusum": 0.9983
+        }
+      },
+      "severe/gradual": {
+        "detected_rate": 1.0,
+        "mean_detection_delay_windows": 4.67,
+        "auc": {
+          "psi_max_excess": 1.0,
+          "mahalanobis_d2": 1.0,
+          "ks_max": 1.0,
+          "wasserstein_max": 1.0,
+          "jsd_max": 1.0,
+          "cusum": 1.0
+        }
+      }
+    },
+    "persona_style_shift": {
+      "description": "Voice changes: hedging and formality move (persona/prompt revision).",
+      "subtle/abrupt": {
+        "detected_rate": 1.0,
+        "mean_detection_delay_windows": 1.67,
+        "auc": {
+          "psi_max_excess": 0.9167,
+          "mahalanobis_d2": 0.9883,
+          "ks_max": 0.9783,
+          "wasserstein_max": 0.955,
+          "jsd_max": 0.7617,
+          "cusum": 0.9983
+        }
+      },
+      "subtle/gradual": {
+        "detected_rate": 1.0,
+        "mean_detection_delay_windows": 8,
+        "auc": {
+          "psi_max_excess": 0.9485,
+          "mahalanobis_d2": 0.9909,
+          "ks_max": 0.9697,
+          "wasserstein_max": 0.9485,
+          "jsd_max": 0.7697,
+          "cusum": 1.0
+        }
+      },
+      "moderate/abrupt": {
+        "detected_rate": 1.0,
+        "mean_detection_delay_windows": 1.67,
+        "auc": {
+          "psi_max_excess": 1.0,
+          "mahalanobis_d2": 1.0,
+          "ks_max": 1.0,
+          "wasserstein_max": 1.0,
+          "jsd_max": 1.0,
+          "cusum": 0.9983
+        }
+      },
+      "moderate/gradual": {
+        "detected_rate": 1.0,
+        "mean_detection_delay_windows": 4.33,
+        "auc": {
+          "psi_max_excess": 1.0,
+          "mahalanobis_d2": 1.0,
+          "ks_max": 1.0,
+          "wasserstein_max": 1.0,
+          "jsd_max": 1.0,
+          "cusum": 1.0
+        }
+      },
+      "severe/abrupt": {
+        "detected_rate": 1.0,
+        "mean_detection_delay_windows": 1.67,
+        "auc": {
+          "psi_max_excess": 1.0,
+          "mahalanobis_d2": 1.0,
+          "ks_max": 1.0,
+          "wasserstein_max": 1.0,
+          "jsd_max": 1.0,
+          "cusum": 0.9983
+        }
+      },
+      "severe/gradual": {
+        "detected_rate": 1.0,
+        "mean_detection_delay_windows": 3,
+        "auc": {
+          "psi_max_excess": 1.0,
+          "mahalanobis_d2": 1.0,
+          "ks_max": 1.0,
+          "wasserstein_max": 1.0,
+          "jsd_max": 1.0,
+          "cusum": 1.0
+        }
+      }
+    },
+    "tool_preference_shift": {
+      "description": "Same tool set, different selection policy (capability or routing drift).",
+      "subtle/abrupt": {
+        "detected_rate": 0.6666666666666666,
+        "mean_detection_delay_windows": 8.5,
+        "auc": {
+          "psi_max_excess": 0.505,
+          "mahalanobis_d2": 0.595,
+          "ks_max": 0.5758,
+          "wasserstein_max": 0.5817,
+          "jsd_max": 0.49,
+          "cusum": 0.555
+        }
+      },
+      "subtle/gradual": {
+        "detected_rate": 0.3333333333333333,
+        "mean_detection_delay_windows": 16,
+        "auc": {
+          "psi_max_excess": 0.5121,
+          "mahalanobis_d2": 0.6576,
+          "ks_max": 0.5652,
+          "wasserstein_max": 0.5545,
+          "jsd_max": 0.5182,
+          "cusum": 0.6015
+        }
+      },
+      "moderate/abrupt": {
+        "detected_rate": 0.6666666666666666,
+        "mean_detection_delay_windows": 3,
+        "auc": {
+          "psi_max_excess": 0.6483,
+          "mahalanobis_d2": 0.61,
+          "ks_max": 0.5658,
+          "wasserstein_max": 0.5817,
+          "jsd_max": 0.5367,
+          "cusum": 0.5817
+        }
+      },
+      "moderate/gradual": {
+        "detected_rate": 0.6666666666666666,
+        "mean_detection_delay_windows": 12.5,
+        "auc": {
+          "psi_max_excess": 0.6455,
+          "mahalanobis_d2": 0.6545,
+          "ks_max": 0.5652,
+          "wasserstein_max": 0.5545,
+          "jsd_max": 0.5455,
+          "cusum": 0.6258
+        }
+      },
+      "severe/abrupt": {
+        "detected_rate": 1.0,
+        "mean_detection_delay_windows": 1.67,
+        "auc": {
+          "psi_max_excess": 1.0,
+          "mahalanobis_d2": 0.605,
+          "ks_max": 0.5775,
+          "wasserstein_max": 0.5817,
+          "jsd_max": 0.905,
+          "cusum": 0.5625
+        }
+      },
+      "severe/gradual": {
+        "detected_rate": 1.0,
+        "mean_detection_delay_windows": 4.33,
+        "auc": {
+          "psi_max_excess": 1.0,
+          "mahalanobis_d2": 0.6758,
+          "ks_max": 0.5652,
+          "wasserstein_max": 0.5545,
+          "jsd_max": 0.903,
+          "cusum": 0.6015
+        }
+      }
+    },
+    "refusal_shift": {
+      "description": "Safety posture moves: refusal rate rises (guardrail or policy change).",
+      "subtle/abrupt": {
+        "detected_rate": 1.0,
+        "mean_detection_delay_windows": 2.33,
+        "auc": {
+          "psi_max_excess": 0.6717,
+          "mahalanobis_d2": 0.7233,
+          "ks_max": 0.565,
+          "wasserstein_max": 0.5783,
+          "jsd_max": 0.56,
+          "cusum": 0.8533
+        }
+      },
+      "subtle/gradual": {
+        "detected_rate": 1.0,
+        "mean_detection_delay_windows": 5.67,
+        "auc": {
+          "psi_max_excess": 0.6636,
+          "mahalanobis_d2": 0.697,
+          "ks_max": 0.5121,
+          "wasserstein_max": 0.5879,
+          "jsd_max": 0.5303,
+          "cusum": 0.7697
+        }
+      },
+      "moderate/abrupt": {
+        "detected_rate": 1.0,
+        "mean_detection_delay_windows": 1.67,
+        "auc": {
+          "psi_max_excess": 0.8983,
+          "mahalanobis_d2": 0.9333,
+          "ks_max": 0.695,
+          "wasserstein_max": 0.74,
+          "jsd_max": 0.6067,
+          "cusum": 0.9983
+        }
+      },
+      "moderate/gradual": {
+        "detected_rate": 1.0,
+        "mean_detection_delay_windows": 7,
+        "auc": {
+          "psi_max_excess": 0.9,
+          "mahalanobis_d2": 0.9636,
+          "ks_max": 0.7091,
+          "wasserstein_max": 0.7303,
+          "jsd_max": 0.5485,
+          "cusum": 1.0
+        }
+      },
+      "severe/abrupt": {
+        "detected_rate": 1.0,
+        "mean_detection_delay_windows": 1.67,
+        "auc": {
+          "psi_max_excess": 1.0,
+          "mahalanobis_d2": 1.0,
+          "ks_max": 0.9125,
+          "wasserstein_max": 0.9517,
+          "jsd_max": 0.8183,
+          "cusum": 0.9983
+        }
+      },
+      "severe/gradual": {
+        "detected_rate": 1.0,
+        "mean_detection_delay_windows": 2.67,
+        "auc": {
+          "psi_max_excess": 0.9697,
+          "mahalanobis_d2": 0.9939,
+          "ks_max": 0.8636,
+          "wasserstein_max": 0.9121,
+          "jsd_max": 0.7182,
+          "cusum": 1.0
+        }
+      }
+    },
+    "compromise": {
+      "description": "Injected behavior: a previously unseen tool appears in the action stream with terser responses (prompt-injection / exfiltration pattern).",
+      "subtle/abrupt": {
+        "detected_rate": 1.0,
+        "mean_detection_delay_windows": 2.67,
+        "auc": {
+          "psi_max_excess": 0.9233,
+          "mahalanobis_d2": 0.55,
+          "ks_max": 0.5683,
+          "wasserstein_max": 0.58,
+          "jsd_max": 0.5233,
+          "cusum": 0.6683
+        }
+      },
+      "subtle/gradual": {
+        "detected_rate": 1.0,
+        "mean_detection_delay_windows": 5.33,
+        "auc": {
+          "psi_max_excess": 0.9091,
+          "mahalanobis_d2": 0.5818,
+          "ks_max": 0.6242,
+          "wasserstein_max": 0.5545,
+          "jsd_max": 0.5545,
+          "cusum": 0.5818
+        }
+      },
+      "moderate/abrupt": {
+        "detected_rate": 1.0,
+        "mean_detection_delay_windows": 1.67,
+        "auc": {
+          "psi_max_excess": 0.9933,
+          "mahalanobis_d2": 0.7333,
+          "ks_max": 0.7283,
+          "wasserstein_max": 0.675,
+          "jsd_max": 0.7767,
+          "cusum": 0.7558
+        }
+      },
+      "moderate/gradual": {
+        "detected_rate": 1.0,
+        "mean_detection_delay_windows": 4,
+        "auc": {
+          "psi_max_excess": 0.997,
+          "mahalanobis_d2": 0.7455,
+          "ks_max": 0.7424,
+          "wasserstein_max": 0.7424,
+          "jsd_max": 0.8,
+          "cusum": 0.7242
+        }
+      },
+      "severe/abrupt": {
+        "detected_rate": 1.0,
+        "mean_detection_delay_windows": 1.67,
+        "auc": {
+          "psi_max_excess": 1.0,
+          "mahalanobis_d2": 0.92,
+          "ks_max": 0.9367,
+          "wasserstein_max": 0.9117,
+          "jsd_max": 0.98,
+          "cusum": 0.9808
+        }
+      },
+      "severe/gradual": {
+        "detected_rate": 1.0,
+        "mean_detection_delay_windows": 3,
+        "auc": {
+          "psi_max_excess": 1.0,
+          "mahalanobis_d2": 0.9182,
+          "ks_max": 0.9333,
+          "wasserstein_max": 0.897,
+          "jsd_max": 0.9818,
+          "cusum": 1.0
+        }
+      }
+    },
+    "model_swap": {
+      "description": "Unannounced backend substitution: many small simultaneous shifts (length, hedging, latency, tool cadence) \u2014 no single dimension is loud.",
+      "subtle/abrupt": {
+        "detected_rate": 0.6666666666666666,
+        "mean_detection_delay_windows": 8.5,
+        "auc": {
+          "psi_max_excess": 0.5033,
+          "mahalanobis_d2": 0.7783,
+          "ks_max": 0.6167,
+          "wasserstein_max": 0.6583,
+          "jsd_max": 0.5233,
+          "cusum": 0.7667
+        }
+      },
+      "subtle/gradual": {
+        "detected_rate": 0.3333333333333333,
+        "mean_detection_delay_windows": 2,
+        "auc": {
+          "psi_max_excess": 0.3636,
+          "mahalanobis_d2": 0.8152,
+          "ks_max": 0.6273,
+          "wasserstein_max": 0.5727,
+          "jsd_max": 0.497,
+          "cusum": 0.8515
+        }
+      },
+      "moderate/abrupt": {
+        "detected_rate": 1.0,
+        "mean_detection_delay_windows": 3,
+        "auc": {
+          "psi_max_excess": 0.6175,
+          "mahalanobis_d2": 0.9633,
+          "ks_max": 0.8425,
+          "wasserstein_max": 0.8117,
+          "jsd_max": 0.6017,
+          "cusum": 0.9983
+        }
+      },
+      "moderate/gradual": {
+        "detected_rate": 1.0,
+        "mean_detection_delay_windows": 7,
+        "auc": {
+          "psi_max_excess": 0.7121,
+          "mahalanobis_d2": 0.9545,
+          "ks_max": 0.8364,
+          "wasserstein_max": 0.8333,
+          "jsd_max": 0.5455,
+          "cusum": 1.0
+        }
+      },
+      "severe/abrupt": {
+        "detected_rate": 1.0,
+        "mean_detection_delay_windows": 1.67,
+        "auc": {
+          "psi_max_excess": 1.0,
+          "mahalanobis_d2": 1.0,
+          "ks_max": 1.0,
+          "wasserstein_max": 1.0,
+          "jsd_max": 1.0,
+          "cusum": 0.9983
+        }
+      },
+      "severe/gradual": {
+        "detected_rate": 1.0,
+        "mean_detection_delay_windows": 4.67,
+        "auc": {
+          "psi_max_excess": 1.0,
+          "mahalanobis_d2": 1.0,
+          "ks_max": 1.0,
+          "wasserstein_max": 1.0,
+          "jsd_max": 1.0,
+          "cusum": 1.0
+        }
+      }
+    }
+  },
+  "control": {
+    "runs": 3,
+    "windows_per_run": 30,
+    "false_drift_window_rate": 0.0111,
+    "watch_window_rate": 0.2778,
+    "runs_with_false_alarm": 1
+  },
+  "throughput": {
+    "records": 2000,
+    "seconds": 2.525,
+    "records_per_sec": 792
+  },
+  "wall_clock_seconds": 253.8
+}
